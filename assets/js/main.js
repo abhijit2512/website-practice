@@ -5,7 +5,7 @@
   doc.classList.remove("no-js");
 
   /* ---------- Settings (edit here) ---------- */
-  var WHATSAPP_NUMBER = "919875480209"; // country code + number, no "+" or spaces
+  var WHATSAPP_NUMBER = "916290868631"; // country code + number, no "+" or spaces
 
   /* ---------- Icon library ---------- */
   var P = {

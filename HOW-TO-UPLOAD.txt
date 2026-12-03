@@ -52,11 +52,11 @@ WHAT'S INSIDE
 4) EASY EDITS (open the file in Notepad / any text editor)
 -----------------------------------------------------
   - WhatsApp number for all buttons & forms:
-        assets/js/main.js  ->  WHATSAPP_NUMBER = "919875480209"
-  - Phone number shown on pages: search for  9875480209  in the .html files.
+        assets/js/main.js  ->  WHATSAPP_NUMBER = "916290868631"
+  - Phone number shown on pages: search for  6290868631  in the .html files.
   - Text on any page: open the .html file, find the sentence, change it, save, re-upload.
 
 HOW THE FORMS WORK
   The Contact and Internship forms need no email setup. When a visitor presses
   "Send", WhatsApp opens with their details already filled in and addressed to
-  +91 98754 80209. They just press send.
+  +91 62908 68631. They just press send.
