@@ -15,18 +15,30 @@ foreach ($todayRecs as $r) {
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     check_csrf();
     $act = $_POST['action'] ?? '';
-    if ($act === 'login' || $act === 'logout') {
+    $opens = logout_opens_at($me['shift']);
+    if ($act === 'login' || $act === 'logout' || $act === 'urgent_confirm') {
         $kind = $act === 'login' ? 'in' : 'out';
+        $urgent = $act === 'urgent_confirm';
+        $reason = mb_substr(trim((string) ($_POST['reason'] ?? '')), 0, 250);
         if ($kind === 'in' && $in) flash('You have already logged in for work today.', 'err');
         elseif ($kind === 'out' && (!$in || $out)) flash($out ? 'You have already logged out today.' : 'Please press Log In first.', 'err');
+        elseif ($act === 'logout' && $opens && time() < $opens) flash('Log Out opens at ' . date('g:i A', $opens) . ' (end of your shift). For an emergency use Urgent Log Out.', 'err');
+        elseif ($urgent && (empty($_SESSION['urgent_lo']) || $_SESSION['urgent_lo'] < time() - 600)) flash('Please start Urgent Log Out again (step 1).', 'err');
+        elseif ($urgent && (mb_strlen($reason) < 5 || empty($_POST['sure']))) { flash('Write the reason and tick the confirmation box.', 'err'); redirect('portal/me.php#urgent'); }
         else {
             $at = now();
-            $note = mb_substr(trim((string) ($_POST['note'] ?? '')), 0, 250);
-            q('INSERT INTO attendance (user_id, kind, at, status, ip, note) VALUES (?,?,?,?,?,?)', [$uid, $kind, $at, 'pending', client_ip(), $note ?: null]);
-            notify_attendance($me, (int) db()->lastInsertId(), $kind, $at);
+            $note = $urgent ? $reason : mb_substr(trim((string) ($_POST['note'] ?? '')), 0, 250);
+            q('INSERT INTO attendance (user_id, kind, at, status, ip, note, urgent) VALUES (?,?,?,?,?,?,?)', [$uid, $kind, $at, 'pending', client_ip(), $note ?: null, $urgent ? 1 : 0]);
+            notify_attendance($me, (int) db()->lastInsertId(), $kind, $at, $urgent);
+            unset($_SESSION['urgent_lo']);
             $late = $kind === 'in' ? minutes_late($me['shift'], $at) : 0;
-            flash(($kind === 'in' ? 'Logged in' : 'Logged out') . ' at ' . date('h:i A', strtotime($at)) . ($late ? ' (late by ' . fmt_minutes($late) . ')' : '') . '. Sent to admin for approval.');
+            flash(($kind === 'in' ? 'Logged in' : ($urgent ? 'Urgent Log Out done' : 'Logged out')) . ' at ' . date('h:i A', strtotime($at)) . ($late ? ' (late by ' . fmt_minutes($late) . ')' : '') . '. Sent to admin for approval.');
         }
+    } elseif ($act === 'urgent_start') {
+        if ($in && !$out) { $_SESSION['urgent_lo'] = time(); redirect('portal/me.php#urgent'); }
+    } elseif ($act === 'urgent_cancel') {
+        unset($_SESSION['urgent_lo']);
+        flash('Urgent Log Out cancelled. You are still logged in.');
     } elseif ($act === 'leave') {
         $from = (string) ($_POST['from_date'] ?? '');
         $to = (string) ($_POST['to_date'] ?? '') ?: $from;
@@ -68,6 +80,8 @@ $leaveDaysYear = 0;
 foreach ($leaves as $l) if ($l['status'] === 'approved' && substr($l['from_date'], 0, 4) === date('Y')) $leaveDaysYear += leave_days($l['from_date'], $l['to_date']);
 $onLeaveToday = (bool) q("SELECT COUNT(*) FROM leaves WHERE user_id = ? AND status = 'approved' AND from_date <= ? AND to_date >= ?", [$uid, today(), today()])->fetchColumn();
 $shift = shifts()[$me['shift'] ?? ''] ?? null;
+$logoutOpens = logout_opens_at($me['shift']);
+$urgentStep = !empty($_SESSION['urgent_lo']) && $_SESSION['urgent_lo'] > time() - 600;
 
 $hour = (int) date('G');
 $greet = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good evening');
@@ -94,14 +108,40 @@ portal_head('My Dashboard', $me, 'me');
       <span>Log Out: <b><?= $out ? e(date('h:i A', strtotime($out['at']))) : '—' ?></b> <?= $out ? badge($out['status']) . late_tag($me['shift'], 'out', $out['at']) : '' ?></span>
     </div>
   </div>
-<?php if (!$in || !$out): ?>
+<?php if (!$in && !($onLeaveToday)): ?>
   <form method="post" class="inline-form" style="min-width:min(100%,340px)">
     <?= csrf_field() ?>
     <div class="field"><input name="note" maxlength="250" placeholder="Note (optional) e.g. working from home"></div>
-    <button class="btn <?= $in ? 'btn--no' : 'btn--ok' ?>" name="action" value="<?= $in ? 'logout' : 'login' ?>"><?= $in ? 'Log Out' : 'Log In' ?></button>
+    <button class="btn btn--ok" name="action" value="login">Log In</button>
   </form>
+<?php elseif ($in && !$out): ?>
+  <div class="out-box">
+  <?php if (!$logoutOpens || time() >= $logoutOpens): ?>
+    <form method="post"><?= csrf_field() ?><button class="btn btn--no btn--block" name="action" value="logout">Log Out</button></form>
+  <?php else: ?>
+    <button class="btn btn--block btn--locked" type="button" disabled data-opens="<?= $logoutOpens ?>">🔒 Log Out opens at <?= e(date('g:i A', $logoutOpens)) ?></button>
+    <?php if (!$urgentStep): ?>
+    <form method="post"><?= csrf_field() ?><button class="btn btn--sm btn--urgent btn--block" name="action" value="urgent_start">⚠ Urgent Log Out</button></form>
+    <?php endif; ?>
+  <?php endif; ?>
+  </div>
 <?php endif; ?>
 </div>
+<?php if ($urgentStep && $in && !$out): ?>
+<section class="panel urgent-panel" id="urgent">
+  <h2>⚠ Urgent Log Out <small>Step 2 of 2</small></h2>
+  <p>Your shift ends at <b><?= e(date('g:i A', $logoutOpens)) ?></b>. Leaving now will be marked <b>Urgent</b> and your admin is told straight away.</p>
+  <form method="post" class="form">
+    <?= csrf_field() ?>
+    <div class="field"><label>Reason *</label><textarea name="reason" required minlength="5" maxlength="250" style="min-height:80px" placeholder="e.g. Family emergency, power cut, feeling unwell"></textarea></div>
+    <label class="check"><input type="checkbox" name="sure" value="1" required> Yes, I am sure. Log me out now.</label>
+    <div style="display:flex;gap:12px;flex-wrap:wrap">
+      <button class="btn btn--no" name="action" value="urgent_confirm">Confirm Urgent Log Out</button>
+      <button class="btn btn--plain" name="action" value="urgent_cancel" formnovalidate>Cancel, keep me logged in</button>
+    </div>
+  </form>
+</section>
+<?php endif; ?>
 
 <div class="stats">
   <div class="stat stat--red"><b><?= count($pending) ?></b><span>Pending tasks</span></div>
@@ -163,7 +203,7 @@ portal_head('My Dashboard', $me, 'me');
         <thead><tr><th>Date</th><th>Type</th><th>Time</th><th>Status</th></tr></thead>
         <tbody>
         <?php foreach ($history as $h): ?>
-          <tr><td><?= e(date('d M Y, D', strtotime($h['at']))) ?></td><td><?= kind_label($h['kind']) ?></td><td><?= e(date('h:i A', strtotime($h['at']))) ?><?= late_tag($me['shift'], $h['kind'], $h['at']) ?></td><td><?= badge($h['status']) ?></td></tr>
+          <tr><td><?= e(date('d M Y, D', strtotime($h['at']))) ?></td><td><?= kind_label($h['kind'], !empty($h['urgent'])) ?></td><td><?= e(date('h:i A', strtotime($h['at']))) ?><?= late_tag($me['shift'], $h['kind'], $h['at']) ?></td><td><?= badge($h['status']) ?></td></tr>
         <?php endforeach; if (!$history): ?><tr><td colspan="4" class="empty">No attendance yet.</td></tr><?php endif; ?>
         </tbody></table></div>
     </section>
@@ -205,4 +245,4 @@ portal_head('My Dashboard', $me, 'me');
     </section>
   </div>
 </div>
-<?php portal_foot();
+<?php portal_foot('<script>(function(){var b=document.querySelector("[data-opens]");if(!b)return;var t=b.dataset.opens*1000-Date.now();if(t>0&&t<864e5)setTimeout(function(){location.reload()},t+2000);})();</script>');

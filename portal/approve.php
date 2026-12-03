@@ -30,7 +30,7 @@ if ($rec && !$expired && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($ok) $done = $decision;
 }
 
-$what = $type === 'attendance' ? kind_label($rec['kind']) : 'Leave request';
+$what = $type === 'attendance' ? kind_label($rec['kind'], !empty($rec['urgent'])) : 'Leave request';
 portal_head('Approval');
 ?>
 <div class="auth-wrap"><div class="auth-card">

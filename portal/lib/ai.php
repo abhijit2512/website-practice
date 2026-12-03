@@ -136,3 +136,32 @@ function ai_draft_post(string $topic): array
         'body' => trim((string) ($out['body'] ?? '')),
     ];
 }
+
+/* Speech to text for WhatsApp voice notes (OpenAI-compatible /audio/transcriptions, e.g. OpenAI whisper-1). */
+function ai_transcribe(string $bytes, string $mime): string
+{
+    $key = (string) cfg('stt_api_key', '') ?: (str_contains((string) cfg('ai_base_url', ''), 'api.openai.com') ? (string) cfg('ai_api_key', '') : '');
+    if ($key === '') throw new RuntimeException('Voice notes need a speech-to-text key: set stt_api_key in portal/config.php (or send the update as a text message).');
+    $base = rtrim((string) cfg('stt_base_url', 'https://api.openai.com/v1'), '/');
+    $names = q("SELECT name FROM users WHERE role = 'employee' AND active = 1 ORDER BY name")->fetchAll(PDO::FETCH_COLUMN);
+    $tmp = tempnam(sys_get_temp_dir(), 'wa');
+    file_put_contents($tmp, $bytes);
+    $ext = str_contains($mime, 'mpeg') ? 'mp3' : (str_contains($mime, 'mp4') || str_contains($mime, 'aac') ? 'm4a' : 'ogg');
+    $ch = curl_init($base . '/audio/transcriptions');
+    curl_setopt_array($ch, [
+        CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 120,
+        CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $key],
+        CURLOPT_POSTFIELDS => [
+            'file' => new CURLFile($tmp, explode(';', $mime)[0], "voice.$ext"),
+            'model' => (string) cfg('stt_model', 'whisper-1'),
+            'prompt' => 'DigitTech office work update in Bengali, Hindi or English. Employees: ' . implode(', ', $names) . '.',
+        ],
+    ]);
+    $raw = curl_exec($ch);
+    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    @unlink($tmp);
+    $res = json_decode((string) $raw, true);
+    if ($code >= 400 || !isset($res['text'])) throw new RuntimeException('Speech-to-text error (' . $code . '): ' . ($res['error']['message'] ?? substr((string) $raw, 0, 200)));
+    return trim((string) $res['text']);
+}

@@ -57,6 +57,7 @@ function schema_statements(): array
         decided_at DATETIME NULL,
         decided_by $ref NULL,
         decided_via VARCHAR(10) NULL,
+        urgent TINYINT NOT NULL DEFAULT 0,
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     )$tail";
     $t[] = "CREATE TABLE IF NOT EXISTS holidays (
@@ -106,6 +107,16 @@ function schema_statements(): array
         decided_via VARCHAR(10) NULL,
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS wa_inbox (
+        id $id,
+        msg_id VARCHAR(190) NOT NULL UNIQUE,
+        sender VARCHAR(30) NOT NULL,
+        kind VARCHAR(10) NOT NULL,
+        transcript TEXT NULL,
+        result TEXT NULL,
+        status VARCHAR(12) NOT NULL DEFAULT 'new',
+        created_at DATETIME NOT NULL
+    )$tail";
     $t[] = "CREATE INDEX idx_tasks_user ON tasks (user_id, status)";
     $t[] = "CREATE INDEX idx_att_user ON attendance (user_id, at)";
     $t[] = "CREATE INDEX idx_att_token ON attendance (token_hash)";
@@ -117,6 +128,7 @@ function schema_statements(): array
     foreach (['shift VARCHAR(10) NULL', 'otp_hash CHAR(64) NULL', 'otp_expires DATETIME NULL', 'otp_tries INT NOT NULL DEFAULT 0'] as $col) {
         $t[] = "ALTER TABLE users ADD COLUMN $col";
     }
+    $t[] = "ALTER TABLE attendance ADD COLUMN urgent TINYINT NOT NULL DEFAULT 0";
     return $t;
 }
 

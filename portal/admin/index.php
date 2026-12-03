@@ -45,7 +45,7 @@ portal_head('Dashboard', $me, 'dashboard');
     <thead><tr><th>Employee</th><th>Type</th><th>Time</th><th>Note</th><th></th></tr></thead>
     <tbody>
     <?php foreach ($pendApprovals as $a): ?>
-      <tr><td><b><?= e($a['name']) ?></b></td><td><?= kind_label($a['kind']) ?></td><td><?= e(fmt_dt($a['at'])) ?><?= late_tag($a['shift'], $a['kind'], $a['at']) ?></td><td class="muted"><?= e($a['note'] ?: '') ?></td>
+      <tr><td><b><?= e($a['name']) ?></b></td><td><?= kind_label($a['kind'], !empty($a['urgent'])) ?></td><td><?= e(fmt_dt($a['at'])) ?><?= late_tag($a['shift'], $a['kind'], $a['at']) ?></td><td class="muted"><?= e($a['note'] ?: '') ?></td>
         <td style="white-space:nowrap"><form method="post"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $a['id'] ?>">
           <button class="btn btn--xs btn--ok" name="decision" value="approved">Approve</button>
           <button class="btn btn--xs btn--no" name="decision" value="rejected">Reject</button></form></td></tr>

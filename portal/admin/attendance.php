@@ -29,7 +29,7 @@ if (($_GET['export'] ?? '') === 'csv') {
     $out = fopen('php://output', 'w');
     fwrite($out, "\xEF\xBB\xBF");
     fputcsv($out, ['Employee', 'Username', 'Date', 'Type', 'Time', 'Shift', 'Timing', 'Status', 'Decided at', 'Decided via', 'Note', 'IP']);
-    foreach ($rows as $r) fputcsv($out, [$r['name'], $r['username'], date('Y-m-d', strtotime($r['at'])), kind_label($r['kind']), date('h:i A', strtotime($r['at'])), shift_label($r['shift']), (trim(strip_tags(late_tag($r['shift'], $r['kind'], $r['at']))) ?: 'On time'), $r['status'], $r['decided_at'], $r['decided_via'], $r['note'], $r['ip']]);
+    foreach ($rows as $r) fputcsv($out, [$r['name'], $r['username'], date('Y-m-d', strtotime($r['at'])), kind_label($r['kind'], !empty($r['urgent'])), date('h:i A', strtotime($r['at'])), shift_label($r['shift']), (trim(strip_tags(late_tag($r['shift'], $r['kind'], $r['at']))) ?: 'On time'), $r['status'], $r['decided_at'], $r['decided_via'], $r['note'], $r['ip']]);
     exit;
 }
 
@@ -60,7 +60,7 @@ portal_head('Attendance', $me, 'attendance');
       <tr><td><?php if ($r['status'] === 'pending'): ?><input class="pick" type="checkbox" name="ids[]" value="<?= (int) $r['id'] ?>"><?php endif; ?></td>
         <td><b><?= e($r['name']) ?></b><?php if ($r['note']): ?><div class="muted"><?= e($r['note']) ?></div><?php endif; ?></td>
         <td><?= e(date('d M Y, D', strtotime($r['at']))) ?></td>
-        <td><?= kind_label($r['kind']) ?></td>
+        <td><?= kind_label($r['kind'], !empty($r['urgent'])) ?></td>
         <td><?= e(date('h:i A', strtotime($r['at']))) ?><?= late_tag($r['shift'], $r['kind'], $r['at']) ?></td>
         <td><?= badge($r['status']) ?></td>
         <td class="muted"><?= e($r['decided_via'] ?: ($r['notified'] ? 'sent: ' . $r['notified'] : '')) ?></td>

@@ -28,12 +28,22 @@ return [
     ],
     'late_grace_minutes' => 15,   // Log In up to 15 minutes after shift start still counts as on time
 
-    // WhatsApp Cloud API (optional — leave empty to use email only). See PORTAL-SETUP.txt
-    'wa_token'         => '',
-    'wa_phone_id'      => '',
-    'wa_admin_to'      => '916290868631',       // admin WhatsApp number with country code
+    // ---- WhatsApp (Meta WhatsApp Cloud API) — optional; email works without it. See PORTAL-SETUP.txt ----
+    'wa_token'         => '',                    // Permanent access token
+    'wa_phone_id'      => '',                    // Phone number ID of the DigitTech business number
+    'wa_admin_to'      => '916290868631',        // admin WhatsApp: gets Log In / Log Out / leave alerts
     'wa_template'      => 'attendance_approval',
     'wa_template_lang' => 'en',
+    // Task updates BY WhatsApp: send a voice note or text to the business number from these numbers
+    'wa_task_senders'  => ['916290868631'],
+    'wa_task_confirm'  => true,                  // true = portal replies with what it understood; you answer OK to save
+    'wa_verify_token'  => 'make-up-any-long-random-words',   // type the same words in Meta → Webhooks
+    'wa_app_secret'    => '',                    // Meta app → App settings → Basic → App secret
+
+    // Speech-to-text for WhatsApp voice notes (OpenAI). Not needed for typed WhatsApp messages.
+    'stt_base_url' => 'https://api.openai.com/v1',
+    'stt_api_key'  => '',                        // platform.openai.com API key
+    'stt_model'    => 'whisper-1',
 
     // ---- AI for the voice assistant and blog drafts ----
     // OpenRouter:  ai_base_url = https://openrouter.ai/api/v1   and a key from openrouter.ai/keys

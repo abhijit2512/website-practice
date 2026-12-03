@@ -8,6 +8,11 @@
   ২. টিম লগইন পেজ (এমপ্লয়ি + অ্যাডমিন)      → digittech.in/portal/
   ৩. এমপ্লয়ি ড্যাশবোর্ড:
        • "Log In" / "Log Out" বোতাম — বাড়ি বা যেকোনো জায়গা থেকে (Work from home)
+       • Log In বোতাম যেকোনো সময় (শিফটের আগেও) টেপা যায়
+       • Log Out বোতাম তালা-বন্ধ থাকে, শিফট শেষ হলে খোলে
+         (Shift 1: রাত ৮টার পর, Shift 2: রাত ১১টার পর)
+       • জরুরি দরকারে "⚠ Urgent Log Out" — ২ ধাপে: কারণ লিখে + "আমি নিশ্চিত" টিক
+         দিয়ে তবেই হবে; অ্যাডমিনের কাছে "Urgent" লেখা ইমেল/WhatsApp যায়
        • নিজের শিফট, কত দেরিতে লগ ইন / কত আগে লগ আউট, কত ঘণ্টা কাজ
        • কাজ (Done / Pending), হলিডে লিস্ট, নিজের ডিটেলস
        • ছুটির আবেদন (Leave) — অবস্থা দেখা, দরকারে বাতিল করা
@@ -16,8 +21,10 @@
      অ্যাটেনডেন্স রিপোর্ট (Excel ডাউনলোড), Leave, হলিডে, ব্লগ লেখা (AI সহ)
   ৫. এমপ্লয়ি Log In / Log Out করলে বা ছুটি চাইলে → অ্যাডমিনের কাছে ইমেল
      (আর চাইলে WhatsApp) → লিংক খুলে Approve / Reject
-  ৬. অ্যাডমিন লগইনে বাড়তি সুরক্ষা: পাসওয়ার্ডের পর ইমেলে ৬ সংখ্যার OTP কোড
-  ৭. ফোনে অ্যাপের মতো ইনস্টল করা যায় (Android + iPhone)
+  ৬. WhatsApp থেকে কাজ আপডেট: অ্যাডমিন DigitTech WhatsApp নম্বরে ভয়েস নোট বা
+     লেখা পাঠালে পোর্টাল বুঝে উত্তর দেবে "যা আপডেট হবে…" → আপনি OK লিখলে সেভ
+  ৭. অ্যাডমিন লগইনে বাড়তি সুরক্ষা: পাসওয়ার্ডের পর ইমেলে ৬ সংখ্যার OTP কোড
+  ৮. ফোনে অ্যাপের মতো ইনস্টল করা যায় (Android + iPhone)
 
   শিফট:   Shift 1 = সকাল ১১টা – রাত ৮টা     Shift 2 = দুপুর ২টো – রাত ১১টা
           শিফট শুরুর ১৫ মিনিট পর পর্যন্ত লগ ইন "On time" ধরা হয়।
@@ -148,23 +155,54 @@
   তাই অ্যাডমিন Chrome বা Edge ব্রাউজারে ভয়েস পেজ খুলবেন।
 
 
-ধাপ ৮ — WhatsApp অ্যাপ্রুভাল (ঐচ্ছিক; ইমেল নিজেই কাজ করে)
+ধাপ ৮ — WhatsApp (ঐচ্ছিক; ইমেল নিজেই কাজ করে)
 ---------------------------------------------------------------------
-  অফিসিয়াল উপায়: Meta-র "WhatsApp Business Cloud API"
+  WhatsApp দিয়ে দুটো কাজ হবে:
+    (ক) এমপ্লয়ি Log In / Log Out / ছুটি চাইলে → আপনার WhatsApp-এ মেসেজ + Approve লিংক
+    (খ) আপনি DigitTech নম্বরে ভয়েস নোট বা লেখা পাঠালে → কাজ আপডেট
+
+  এর জন্য লাগবে Meta-র অফিসিয়াল "WhatsApp Business Cloud API":
      • business.facebook.com-এ Meta Business অ্যাকাউন্ট (বিজনেস ভেরিফিকেশন লাগতে পারে)
-     • developers.facebook.com → App তৈরি → WhatsApp যোগ করুন
-     • একটা আলাদা ফোন নম্বর লাগবে যেটা সাধারণ WhatsApp অ্যাপে চালু নেই
-     • একটা Message Template বানিয়ে approve করাতে হবে
-       (একই টেমপ্লেট Log In, Log Out আর ছুটির আবেদন — সবকিছুর জন্য কাজ করবে):
+     • developers.facebook.com → My Apps → Create App (Business) → WhatsApp যোগ করুন
+     • DigitTech-এর জন্য একটা আলাদা ফোন নম্বর লাগবে, যেটা সাধারণ WhatsApp /
+       WhatsApp Business অ্যাপে চালু নেই (এই নম্বরটাই "DigitTech নম্বর" হবে)
+     • WhatsApp → API Setup থেকে: Phone number ID, আর একটা Permanent Access Token
+       (Business Settings → System users → Generate token, whatsapp_business_messaging অনুমতি সহ)
+     • App settings → Basic → App secret কপি করুন
+
+  (ক)-এর জন্য একটা Message Template বানিয়ে approve করাতে হবে:
          নাম: attendance_approval    ক্যাটাগরি: Utility    ভাষা: English
          লেখা:
            DigitTech approval needed: {{1}} – {{2}} – {{3}}.
            Please review and approve here: {{4}}
            Thank you.
-     • পাওয়া Permanent Access Token আর Phone Number ID → config.php-তে
-          'wa_token', 'wa_phone_id', 'wa_admin_to' => '916290868631'
-  খরচ: Meta প্রতি টেমপ্লেট মেসেজে অল্প চার্জ নেয় (Utility মেসেজ সস্তা) — Meta-র Pricing পেজে দেখে নিন।
-  সহজ বিকল্প: Interakt, AiSensy, WATI-র মতো WhatsApp পার্টনার — সেটআপ সহজ, তবে মাসিক প্ল্যান।
+
+  (খ)-এর জন্য Webhook চালু করুন:
+     WhatsApp → Configuration → Webhook → Edit
+        Callback URL:  https://digittech.in/portal/whatsapp.php
+        Verify token:  config.php-র wa_verify_token-এ যা লিখেছেন হুবহু তাই
+     → Verify and save → নিচে Webhook fields-এ "messages" → Subscribe
+
+  config.php-তে:
+     'wa_token'        => 'Permanent Access Token',
+     'wa_phone_id'     => 'Phone number ID',
+     'wa_admin_to'     => '916290868631',          (যে নম্বরে অ্যালার্ট যাবে)
+     'wa_task_senders' => ['916290868631'],        (যে নম্বর থেকে কাজ আপডেট মানা হবে)
+     'wa_verify_token' => 'নিজের বানানো লম্বা শব্দ',
+     'wa_app_secret'   => 'App secret',
+     'stt_api_key'     => 'OpenAI API key'   (ভয়েস নোট লেখায় বদলাতে; শুধু লিখে পাঠালে লাগবে না)
+
+  কীভাবে ব্যবহার করবেন:
+     আপনার নম্বর থেকে DigitTech নম্বরে ভয়েস নোট:
+        "রাহুল আজকে হোমপেজ শেষ করেছে, প্রিয়া শুক্রবারের মধ্যে দুটো ব্লগ লিখবে"
+     → কয়েক সেকেন্ডে উত্তর আসবে:  🎙️ শুনেছি… যা আপডেট হবে: 1. … 2. …
+     → OK লিখলে সেভ, NO লিখলে বাতিল। (OK না লেখা পর্যন্ত কিছু সেভ হয় না —
+       ভুল বোঝা আটকাতে। একদম সরাসরি সেভ চাইলে config.php-তে 'wa_task_confirm' => false)
+     অন্য কোনো নম্বর থেকে পাঠানো মেসেজ পোর্টাল পুরোপুরি উপেক্ষা করবে।
+
+  খরচ: Meta প্রতি টেমপ্লেট মেসেজে অল্প চার্জ নেয় (Utility সস্তা); আপনার পাঠানো মেসেজের
+  উত্তর ২৪ ঘণ্টার মধ্যে সাধারণত ফ্রি। ভয়েস নোট → লেখা: OpenAI-তে প্রতি মিনিট খুবই কম খরচ।
+  (দাম Meta আর OpenAI-র Pricing পেজে দেখে নিন — সময়ে সময়ে বদলায়।)
 
 
 ধাপ ৯ — ফোনে অ্যাপের মতো ইনস্টল
@@ -193,9 +231,11 @@
 রোজকার ব্যবহার
 ---------------------------------------------------------------------
   এমপ্লয়ি: অ্যাপ / digittech.in/portal → Sign in
-            → কাজ শুরু করলে "Log In" → কাজ শেষে "Log Out"
+            → কাজ শুরু করলে "Log In" → শিফট শেষ হলে "Log Out" খুলবে
+            → জরুরি হলে "⚠ Urgent Log Out" → কারণ লিখে নিশ্চিত করুন
             → ছুটি লাগলে ড্যাশবোর্ডের "Leave" অংশে তারিখ + কারণ → "Request leave"
   অ্যাডমিন: ইমেল/WhatsApp-এ লিংক → Approve / Reject
+            WhatsApp-এ DigitTech নম্বরে ভয়েস নোট পাঠিয়ে কাজ আপডেট → OK
             (বা Admin → Dashboard / Attendance / Leave থেকে)
             Voice Assistant → মাইক টিপে বলুন, যেমন:
               "রাহুল আজকে ক্লায়েন্টের হোমপেজ শেষ করেছে, প্রিয়া শুক্রবারের মধ্যে দুটো ব্লগ লিখবে"

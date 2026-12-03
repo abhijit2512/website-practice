@@ -41,7 +41,7 @@ function send_whatsapp_template(string $to, array $vars): bool
             ]],
         ],
     ];
-    $ch = curl_init('https://graph.facebook.com/' . cfg('wa_api_version', 'v21.0') . '/' . rawurlencode($phoneId) . '/messages');
+    $ch = curl_init(rtrim((string) cfg('wa_api_base', 'https://graph.facebook.com'), '/') . '/' . cfg('wa_api_version', 'v21.0') . '/' . rawurlencode($phoneId) . '/messages');
     curl_setopt_array($ch, [
         CURLOPT_POST => true,
         CURLOPT_RETURNTRANSFER => true,
@@ -57,12 +57,12 @@ function send_whatsapp_template(string $to, array $vars): bool
 }
 
 /* Create a single-use approval link and notify the admin. Returns channels used, e.g. "email,whatsapp". */
-function notify_attendance(array $user, int $attId, string $kind, string $at): string
+function notify_attendance(array $user, int $attId, string $kind, string $at, bool $urgent = false): string
 {
     $token = bin2hex(random_bytes(24));
     q('UPDATE attendance SET token_hash = ? WHERE id = ?', [hash('sha256', $token), $attId]);
     $link = site_url('portal/approve.php?t=' . $token);
-    $label = kind_label($kind);
+    $label = kind_label($kind, $urgent);
     $late = $kind === 'in' ? minutes_late($user['shift'] ?? null, $at) : minutes_early($user['shift'] ?? null, $at);
     $lateText = $late ? ($kind === 'in' ? 'Late by ' : 'Left early by ') . fmt_minutes($late) : 'On time';
     $time = fmt_dt($at);
@@ -72,6 +72,7 @@ function notify_attendance(array $user, int $attId, string $kind, string $at): s
         . '<div style="background:#06416f;color:#fff;padding:18px 22px;font-size:18px;font-weight:bold">DigitTech — ' . e($label) . ' approval</div>'
         . '<div style="padding:22px;color:#1d2433;font-size:15px;line-height:1.6">'
         . '<p><b>' . e($user['name']) . '</b> (' . e($user['username']) . ') pressed <b>' . e($label) . '</b>' . ($kind === 'in' ? ' (started work)' : ' (finished work)') . '.</p>'
+        . ($urgent ? '<p style="background:#fdecea;color:#b71c1c;padding:10px 14px;border-radius:10px"><b>Urgent Log Out before shift end.</b> Reason: ' . e((string) q('SELECT note FROM attendance WHERE id = ?', [$attId])->fetchColumn()) . '</p>' : '')
         . '<table style="font-size:14px;margin:8px 0 18px"><tr><td style="color:#6b7790;padding-right:14px">Time</td><td><b>' . e($time) . '</b></td></tr>'
         . '<tr><td style="color:#6b7790;padding-right:14px">Shift</td><td>' . e(shift_label($user['shift'] ?? null)) . '</td></tr>'
         . '<tr><td style="color:#6b7790;padding-right:14px">Timing</td><td style="color:' . ($late ? '#c62828' : '#16a34a') . '"><b>' . e($lateText) . '</b></td></tr>'
@@ -136,4 +137,48 @@ function decide_leave(int $leaveId, string $decision, ?int $byUser, string $via,
             . ($note !== '' ? '<br>Note from admin: ' . e($note) : '') . '<br><br>— DigitTech</div>');
     }
     return true;
+}
+
+/* ---------- WhatsApp → task updates (admin sends a voice note or text to the business number) ---------- */
+function wa_digits(string $n): string
+{
+    return preg_replace('/\D/', '', $n);
+}
+/* Numbers allowed to update tasks over WhatsApp (default: the admin number) */
+function wa_task_senders(): array
+{
+    $list = (array) cfg('wa_task_senders', [cfg('wa_admin_to', '')]);
+    return array_values(array_filter(array_map(fn($n) => wa_digits((string) $n), $list)));
+}
+function wa_graph(string $path, ?array $post = null): array
+{
+    $ch = curl_init(rtrim((string) cfg('wa_api_base', 'https://graph.facebook.com'), '/') . '/' . cfg('wa_api_version', 'v21.0') . '/' . ltrim($path, '/'));
+    $opts = [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30, CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . cfg('wa_token', ''), 'Content-Type: application/json']];
+    if ($post !== null) { $opts[CURLOPT_POST] = true; $opts[CURLOPT_POSTFIELDS] = json_encode($post, JSON_UNESCAPED_UNICODE); }
+    curl_setopt_array($ch, $opts);
+    $res = curl_exec($ch);
+    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    if ($code < 200 || $code >= 300) error_log('WhatsApp API ' . $path . ' failed (' . $code . '): ' . substr((string) $res, 0, 400));
+    return json_decode((string) $res, true) ?: [];
+}
+/* Plain text reply (allowed for 24 h after the admin's own message) */
+function send_whatsapp_text(string $to, string $text): bool
+{
+    if (cfg('wa_token', '') === '' || cfg('wa_phone_id', '') === '') return false;
+    $r = wa_graph(rawurlencode((string) cfg('wa_phone_id')) . '/messages', ['messaging_product' => 'whatsapp', 'to' => wa_digits($to), 'type' => 'text', 'text' => ['body' => mb_substr($text, 0, 4000)]]);
+    return !empty($r['messages']);
+}
+/* Download a voice note sent to the business number; returns [bytes, mime] */
+function wa_download_media(string $mediaId): array
+{
+    $meta = wa_graph(rawurlencode($mediaId));
+    if (empty($meta['url'])) throw new RuntimeException('Could not find the voice note on WhatsApp.');
+    $ch = curl_init($meta['url']);
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 60, CURLOPT_FOLLOWLOCATION => true, CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . cfg('wa_token', '')]]);
+    $bytes = curl_exec($ch);
+    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    if ($bytes === false || $code >= 300 || strlen((string) $bytes) > 16 * 1024 * 1024) throw new RuntimeException('Could not download the voice note.');
+    return [(string) $bytes, (string) ($meta['mime_type'] ?? 'audio/ogg')];
 }

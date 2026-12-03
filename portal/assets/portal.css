@@ -135,3 +135,13 @@ body.portal { min-height: 100vh; display: flex; flex-direction: column; backgrou
 .ios-tip { position: fixed; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 90; max-width: 460px; margin: auto; padding: 16px 44px 16px 18px; border-radius: 16px; background: #0f1f3d; border: 1px solid rgba(46,196,196,.45); color: var(--text); font-size: 14px; line-height: 1.55; box-shadow: 0 18px 50px rgba(0,0,0,.5); }
 .ios-tip button { position: absolute; top: 8px; right: 10px; border: 0; background: none; color: var(--muted); font-size: 22px; cursor: pointer; }
 @media (display-mode: standalone) { .app-foot { padding-bottom: calc(18px + env(safe-area-inset-bottom)); } .app-top { padding-top: env(safe-area-inset-top); } }
+
+/* Log Out lock + Urgent Log Out */
+.out-box { display: flex; flex-direction: column; gap: 10px; min-width: min(100%, 300px); }
+.btn--locked { background: rgba(255,255,255,.06) !important; color: var(--muted) !important; border: 1px dashed var(--line-2) !important; box-shadow: none !important; cursor: not-allowed; justify-content: center; }
+.btn--urgent { background: transparent !important; color: #ff8a80 !important; border: 1px solid rgba(255,107,107,.55) !important; box-shadow: none !important; justify-content: center; }
+.btn--urgent:hover { background: rgba(255,107,107,.12) !important; }
+.urgent-panel { border-color: rgba(255,107,107,.55); background: linear-gradient(160deg, rgba(198,40,40,.16), rgba(255,255,255,.02)); }
+.urgent-panel p { color: var(--muted); margin: 0 0 16px; }
+.check { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; cursor: pointer; }
+.check input { width: 18px; height: 18px; margin-top: 3px; accent-color: #e53935; }

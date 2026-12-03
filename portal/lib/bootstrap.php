@@ -115,9 +115,16 @@ function shift_label(?string $key): string
     if (!$s) return 'No shift set';
     return $s['name'] . ' (' . date('g A', strtotime($s['start'])) . ' – ' . date('g A', strtotime($s['end'])) . ')';
 }
-function kind_label(string $kind): string
+function kind_label(string $kind, bool $urgent = false): string
 {
-    return $kind === 'in' ? 'Log In' : 'Log Out';
+    return $kind === 'in' ? 'Log In' : ($urgent ? '⚠ Urgent Log Out' : 'Log Out');
+}
+/* When the normal Log Out button unlocks today (shift end). null = no shift set, so any time. */
+function logout_opens_at(?string $shiftKey, ?string $date = null): ?int
+{
+    $s = shifts()[$shiftKey ?? ''] ?? null;
+    if (!$s) return null;
+    return strtotime(($date ?? today()) . ' ' . $s['end']);
 }
 /* Minutes late for a log-in at $at for someone on $shiftKey (0 if on time or no shift). */
 function minutes_late(?string $shiftKey, string $at): int
