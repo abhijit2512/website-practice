@@ -1,70 +1,128 @@
 =====================================================================
-  DigitTech — ব্লগ + এমপ্লয়ি পোর্টাল সেটআপ গাইড
+  DigitTech — ব্লগ + এমপ্লয়ি পোর্টাল সেটআপ গাইড (Hostinger)
 =====================================================================
 
 এই আপডেটে যা আছে
 ---------------------------------------------------------------------
-  ১. ব্লগ (Google র‍্যাংকিং-এর জন্য)       → digittech.in/blog
-  ২. লগইন পেজ (এমপ্লয়ি + অ্যাডমিন)        → digittech.in/portal/
-  ৩. এমপ্লয়ি ড্যাশবোর্ড: নিজের ডিটেলস, কাজ (Done / Pending), হলিডে লিস্ট,
-     Check-in / Check-out, অ্যাটেনডেন্স হিস্ট্রি, পাসওয়ার্ড পরিবর্তন
-  ৪. অ্যাডমিন প্যানেল: এমপ্লয়ি আইডি তৈরি, কাজ, ভয়েস অ্যাসিস্ট্যান্ট,
-     অ্যাটেনডেন্স রিপোর্ট (Excel ডাউনলোড), হলিডে, ব্লগ লেখা (AI সহ)
-  ৫. Check-in/out হলেই অ্যাডমিনের কাছে ইমেল (এবং চাইলে WhatsApp)
-     → লিংকে ক্লিক করে Approve / Reject
+  ১. ব্লগ (Google র‍্যাংকিং-এর জন্য)         → digittech.in/blog
+  ২. টিম লগইন পেজ (এমপ্লয়ি + অ্যাডমিন)      → digittech.in/portal/
+  ৩. এমপ্লয়ি ড্যাশবোর্ড:
+       • "Log In" / "Log Out" বোতাম — বাড়ি বা যেকোনো জায়গা থেকে (Work from home)
+       • নিজের শিফট, কত দেরিতে লগ ইন / কত আগে লগ আউট, কত ঘণ্টা কাজ
+       • কাজ (Done / Pending), হলিডে লিস্ট, নিজের ডিটেলস
+       • ছুটির আবেদন (Leave) — অবস্থা দেখা, দরকারে বাতিল করা
+       • পাসওয়ার্ড পরিবর্তন
+  ৪. অ্যাডমিন প্যানেল: এমপ্লয়ি আইডি তৈরি (শিফট সহ), কাজ, ভয়েস অ্যাসিস্ট্যান্ট,
+     অ্যাটেনডেন্স রিপোর্ট (Excel ডাউনলোড), Leave, হলিডে, ব্লগ লেখা (AI সহ)
+  ৫. এমপ্লয়ি Log In / Log Out করলে বা ছুটি চাইলে → অ্যাডমিনের কাছে ইমেল
+     (আর চাইলে WhatsApp) → লিংক খুলে Approve / Reject
+  ৬. অ্যাডমিন লগইনে বাড়তি সুরক্ষা: পাসওয়ার্ডের পর ইমেলে ৬ সংখ্যার OTP কোড
+  ৭. ফোনে অ্যাপের মতো ইনস্টল করা যায় (Android + iPhone)
+
+  শিফট:   Shift 1 = সকাল ১১টা – রাত ৮টা     Shift 2 = দুপুর ২টো – রাত ১১টা
+          শিফট শুরুর ১৫ মিনিট পর পর্যন্ত লগ ইন "On time" ধরা হয়।
 
   ডেটা ঢোকানো (কাজ, এমপ্লয়ি, হলিডে) শুধুমাত্র অ্যাডমিন করতে পারবে।
-  এমপ্লয়িরা শুধু দেখতে পারবে, আর নিজের Check-in/Check-out করতে পারবে।
+  এমপ্লয়িরা দেখতে পারবে, আর নিজের Log In / Log Out ও ছুটির আবেদন করতে পারবে।
 
 
 কী কী লাগবে
 ---------------------------------------------------------------------
-  ✔ হোস্টিং যেখানে PHP 8.0 বা তার বেশি + MySQL আছে
-    (WordPress চলে এমন হোস্টিং-এ এগুলো থাকেই — Hostinger, GoDaddy, cPanel ইত্যাদি)
-  ✔ SSL (https) চালু — প্রায় সব হোস্টিং-এ ফ্রি
-  ✔ একটা ইমেল বক্স, যেমন no-reply@digittech.in (হোস্টিং-এ ফ্রি)
-  ✔ AI-এর জন্য API key (নিচে ধাপ ৫ দেখুন)
+  ✔ Hostinger-এর Premium / Business (বা তার উপরের) Web Hosting প্ল্যান
+    — এতে PHP, MySQL, ফ্রি SSL আর ফ্রি ইমেল সব আছে
+  ✔ একটা ইমেল বক্স: no-reply@digittech.in (Hostinger-এ ফ্রি)
+  ✔ AI-এর জন্য API key (ধাপ ৭ দেখুন)
 
 
-ধাপ ১ — ফাইল আপলোড
+⚠ শুরুর আগে: ডোমেইনে যদি এখন WordPress চলে
 ---------------------------------------------------------------------
-  hPanel/cPanel → File Manager → public_html (বা টেস্টের জন্য public_html/preview)
-  → digittech-website.zip আপলোড করে Extract করুন।
+  zip-এর ভেতরে ".htaccess" নামে একটা ফাইল আছে। public_html-এ সরাসরি Extract
+  করলে WordPress-এর .htaccess মুছে নতুনটা বসে যাবে, আর WordPress-এর পেজ খুলবে না।
+  তাই:
+    1. প্রথমে "preview" ফোল্ডারে টেস্ট করুন (ধাপ ১) — এতে WordPress-এ হাত পড়ে না।
+    2. Live করার আগে hPanel → Files → Backups থেকে পুরো ব্যাকআপ নিন,
+       অথবা অন্তত public_html/.htaccess ফাইলটা ডাউনলোড করে রাখুন।
+    3. নতুন সাইট পুরোপুরি WordPress-এর জায়গা নেবে — দুটো একসাথে একই ঠিকানায় চলবে না।
+       (WordPress রাখতে চাইলে সেটা Hostinger-এর "Move website"/সাবফোল্ডারে সরাতে হবে।)
 
 
-ধাপ ২ — ডেটাবেস তৈরি
+ধাপ ১ — ফাইল আপলোড (Hostinger File Manager)
 ---------------------------------------------------------------------
-  hPanel/cPanel → "MySQL Databases"
-  → একটা নতুন Database, একটা User আর Password তৈরি করুন
-  → User-কে Database-এ "All Privileges" দিন।
-  তিনটে জিনিস লিখে রাখুন: database নাম, user নাম, password।
+  hPanel-এ লগইন → Websites → digittech.in-এর পাশে "Manage"
+  → বাঁদিকে Files → File Manager → public_html ফোল্ডার খুলুন
+  → টেস্টের জন্য একটা নতুন ফোল্ডার বানান:  preview
+  → preview খুলে উপরে "Upload" → digittech-website.zip
+  → zip-এ রাইট-ক্লিক → Extract → (ফোল্ডারের নাম ফাঁকা রাখুন / "." দিন)
+  → দেখে নিন index.html, portal, assets সরাসরি preview-এর ভেতরে আছে কি না।
 
 
-ধাপ ৩ — সেটিংস ফাইল (config.php)
+ধাপ ২ — PHP ভার্সন
 ---------------------------------------------------------------------
-  File Manager → portal ফোল্ডার → config.sample.php কপি করে নাম দিন  config.php
-  config.php এডিট করে পূরণ করুন:
-     site_url    → https://digittech.in   (preview-তে টেস্ট করলে https://digittech.in/preview)
-     db_name, db_user, db_pass → ধাপ ২-এর তথ্য
-     admin_email → যে ইমেলে অ্যাপ্রুভাল চাই
-     mail_from   → no-reply@digittech.in  (এই মেলবক্সটা হোস্টিং-এ তৈরি করে নিন)
+  hPanel → Advanced → PHP Configuration → PHP 8.2 (বা তার বেশি) বেছে Update করুন।
+
+
+ধাপ ৩ — ডেটাবেস তৈরি
+---------------------------------------------------------------------
+  hPanel → Databases → Management → "Create a New MySQL Database and Database User"
+     Database name:  digittech    (Hostinger নিজে সামনে u123456789_ জুড়ে দেবে)
+     Username:       digittech
+     Password:       একটা শক্ত পাসওয়ার্ড (Generate বোতাম চাপতে পারেন)
+  → Create.
+  নিচের লিস্টে যে পুরো নাম দেখাবে (যেমন u123456789_digittech) — সেটাই লিখে রাখুন:
+     database নাম, user নাম, password।   Host হবে: localhost
+
+
+ধাপ ৪ — ইমেল বক্স
+---------------------------------------------------------------------
+  hPanel → Emails → Email Accounts → Create email account
+     → no-reply@digittech.in  (পাসওয়ার্ড দিয়ে তৈরি করুন; এটা শুধু পাঠানোর জন্য)
+  ডোমেইন Hostinger-এর DNS-এ থাকলে SPF/DKIM নিজে থেকেই সেট হয় — তাতে মেল Spam-এ কম যায়।
+  প্রথম কয়েকটা মেল Spam ফোল্ডারে গেলে "Not spam" করে দিন।
+
+
+ধাপ ৫ — সেটিংস ফাইল (config.php)
+---------------------------------------------------------------------
+  File Manager → preview/portal → config.sample.php-এ রাইট-ক্লিক → Copy
+  → কপির নাম দিন:  config.php   → রাইট-ক্লিক → Edit
+  পূরণ করুন:
+     'site_url'    => 'https://digittech.in/preview',   (Live করার পর: https://digittech.in)
+     'db_name'     => 'u123456789_digittech',
+     'db_user'     => 'u123456789_digittech',
+     'db_pass'     => 'ধাপ ৩-এর পাসওয়ার্ড',
+     'admin_email' => 'যে ইমেলে অ্যাপ্রুভাল চাই',
+     'mail_from'   => 'no-reply@digittech.in',
+     'admin_otp'   => true,       ← অ্যাডমিন লগইনে OTP (চালু রাখুন)
+     'shifts'      => … (শিফটের সময় বদলাতে চাইলে এখানেই বদলান)
+     'late_grace_minutes' => 15,  ← কত মিনিট দেরি পর্যন্ত "On time"
+  → Save.
   ⚠ config.php কাউকে পাঠাবেন না — এতে পাসওয়ার্ড আর key থাকে।
 
 
-ধাপ ৪ — ইনস্টল
+ধাপ ৬ — ইনস্টল আর এমপ্লয়ি যোগ করা
 ---------------------------------------------------------------------
-  ব্রাউজারে খুলুন:  https://digittech.in/portal/install.php
-  → অ্যাডমিনের নাম, username, password (কমপক্ষে ১০ অক্ষর) দিন → Finish setup
-  → এতে টেবিল তৈরি হবে + ৩টে স্টার্টার ব্লগ পোস্ট যোগ হবে।
+  ব্রাউজারে খুলুন:  https://digittech.in/preview/portal/install.php
+  → অ্যাডমিনের নাম, username, ইমেল (OTP এখানেই আসবে — ঠিক ইমেল দিন),
+    password (কমপক্ষে ১০ অক্ষর) → Finish setup
   ⚠ এরপর File Manager থেকে portal/install.php ফাইলটা ডিলিট করে দিন।
 
-  তারপর: Admin → Employees → "Add employee"
-  → প্রত্যেক এমপ্লয়ির জন্য username তৈরি হবে আর একটা Temporary password একবার দেখাবে।
-  → সেটা এমপ্লয়িকে আলাদা করে পাঠান। তারা লগইন করে নিজের পাসওয়ার্ড বদলে নিতে পারবে।
+  প্রথম লগইন: username + password → ইমেলে ৬ সংখ্যার কোড আসবে → সেটা দিলে ঢুকবেন।
+  (কোড ১০ মিনিট চলে; না এলে "Send a new code" চাপুন, Spam ফোল্ডারও দেখুন।)
+
+  এমপ্লয়ি যোগ: Admin → Employees → "Add employee"
+  → নাম, username, ফোন, শিফট (Shift 1 / Shift 2) ইত্যাদি → Create login
+  → একটা Temporary password একবার দেখাবে — এমপ্লয়িকে আলাদা করে পাঠান।
+    তারা লগইন করে নিজের পাসওয়ার্ড বদলে নিতে পারবে।
+  → এমপ্লয়ির ইমেল দিলে ছুটি Approve/Reject হলে তারা ইমেলও পাবে।
   → পাসওয়ার্ড ভুলে গেলে: Admin → Employees → "Reset password"
 
+  সব ঠিক থাকলে Live করুন: preview-এর সব ফাইল public_html-এ সরান
+  (বা আবার public_html-এ zip Extract করে, config.php-টাও কপি করুন),
+  config.php-তে site_url → https://digittech.in করুন।
+  hPanel → Security → SSL দেখে নিন "Active" আছে কি না।
+  পরে কিছু বদলালে না দেখালে: hPanel → Performance → Cache Manager → Purge All।
 
-ধাপ ৫ — AI key (ভয়েস অ্যাসিস্ট্যান্ট + ব্লগ ড্রাফট)
+
+ধাপ ৭ — AI key (ভয়েস অ্যাসিস্ট্যান্ট + ব্লগ ড্রাফট)
 ---------------------------------------------------------------------
   ⚠ জরুরি: ChatGPT Plus (₹১,৯৯৯/মাস) সাবস্ক্রিপশন দিয়ে API key পাওয়া যায় না।
      Plus শুধু chatgpt.com-এ চ্যাট করার জন্য। API আলাদা, যত ব্যবহার তত পেমেন্ট।
@@ -90,24 +148,36 @@
   তাই অ্যাডমিন Chrome বা Edge ব্রাউজারে ভয়েস পেজ খুলবেন।
 
 
-ধাপ ৬ — WhatsApp অ্যাপ্রুভাল (ঐচ্ছিক; ইমেল নিজেই কাজ করে)
+ধাপ ৮ — WhatsApp অ্যাপ্রুভাল (ঐচ্ছিক; ইমেল নিজেই কাজ করে)
 ---------------------------------------------------------------------
   অফিসিয়াল উপায়: Meta-র "WhatsApp Business Cloud API"
      • business.facebook.com-এ Meta Business অ্যাকাউন্ট (বিজনেস ভেরিফিকেশন লাগতে পারে)
      • developers.facebook.com → App তৈরি → WhatsApp যোগ করুন
      • একটা আলাদা ফোন নম্বর লাগবে যেটা সাধারণ WhatsApp অ্যাপে চালু নেই
-     • একটা Message Template বানিয়ে approve করাতে হবে:
+     • একটা Message Template বানিয়ে approve করাতে হবে
+       (একই টেমপ্লেট Log In, Log Out আর ছুটির আবেদন — সবকিছুর জন্য কাজ করবে):
          নাম: attendance_approval    ক্যাটাগরি: Utility    ভাষা: English
          লেখা:
-           DigitTech attendance: {{1}} recorded a {{2}} at {{3}}.
-           Review and approve here: {{4}}
+           DigitTech approval needed: {{1}} – {{2}} – {{3}}.
+           Please review and approve here: {{4}}
+           Thank you.
      • পাওয়া Permanent Access Token আর Phone Number ID → config.php-তে
           'wa_token', 'wa_phone_id', 'wa_admin_to' => '916290868631'
   খরচ: Meta প্রতি টেমপ্লেট মেসেজে অল্প চার্জ নেয় (Utility মেসেজ সস্তা) — Meta-র Pricing পেজে দেখে নিন।
   সহজ বিকল্প: Interakt, AiSensy, WATI-র মতো WhatsApp পার্টনার — সেটআপ সহজ, তবে মাসিক প্ল্যান।
 
 
-ধাপ ৭ — Google-এ র‍্যাংকিং (সবচেয়ে জরুরি)
+ধাপ ৯ — ফোনে অ্যাপের মতো ইনস্টল
+---------------------------------------------------------------------
+  (সাইট https-এ চালু থাকলেই কাজ করবে — Play Store লাগবে না)
+  Android (Chrome):  digittech.in/portal খুলুন → "📲 Install the DigitTech app" বোতাম
+                     অথবা উপরে ⋮ মেনু → "Install app" / "Add to Home screen"
+  iPhone (Safari):   digittech.in/portal খুলুন → নিচে Share বোতাম ⬆️ → "Add to Home Screen"
+  এরপর হোম স্ক্রিনে DigitTech আইকন আসবে, টিপলে অ্যাপের মতো পুরো স্ক্রিনে খুলবে।
+  (এমপ্লয়ির কোনো ডেটা ফোনে জমা থাকে না — প্রতিবার সার্ভার থেকে টাটকা আসে।)
+
+
+ধাপ ১০ — Google-এ র‍্যাংকিং (সবচেয়ে জরুরি)
 ---------------------------------------------------------------------
   1. Google Search Console (ফ্রি): search.google.com/search-console
      → digittech.in যোগ করে verify করুন
@@ -122,17 +192,33 @@
 
 রোজকার ব্যবহার
 ---------------------------------------------------------------------
-  এমপ্লয়ি: digittech.in/portal → লগইন → Check In → দিনের শেষে Check Out
-  অ্যাডমিন: ইমেল/WhatsApp-এ লিংক → Approve
+  এমপ্লয়ি: অ্যাপ / digittech.in/portal → Sign in
+            → কাজ শুরু করলে "Log In" → কাজ শেষে "Log Out"
+            → ছুটি লাগলে ড্যাশবোর্ডের "Leave" অংশে তারিখ + কারণ → "Request leave"
+  অ্যাডমিন: ইমেল/WhatsApp-এ লিংক → Approve / Reject
+            (বা Admin → Dashboard / Attendance / Leave থেকে)
             Voice Assistant → মাইক টিপে বলুন, যেমন:
               "রাহুল আজকে ক্লায়েন্টের হোমপেজ শেষ করেছে, প্রিয়া শুক্রবারের মধ্যে দুটো ব্লগ লিখবে"
             → AI কাজগুলো সাজিয়ে দেখাবে → চেক করে "Save selected"
             (Save না করা পর্যন্ত কিছুই সেভ হয় না।)
+  লাল "Late" ট্যাগ = শিফট শুরুর পরে লগ ইন;  হলুদ "Early" = শিফট শেষের আগে লগ আউট।
+
+
+সমস্যা হলে
+---------------------------------------------------------------------
+  • OTP ইমেল আসছে না, অ্যাডমিন ঢুকতে পারছেন না:
+      File Manager → portal/config.php → 'admin_otp' => false করে Save → লগইন করুন
+      → ইমেল সেটিংস (ধাপ ৪, ৫) ঠিক করে আবার true করে দিন।
+  • "Database connection failed": config.php-তে db_name / db_user / db_pass আবার মিলিয়ে দেখুন
+    (Hostinger-এর u123456789_ অংশসহ পুরো নাম লাগবে)।
+  • ব্লগের পেজ 404 দেখাচ্ছে: .htaccess ফাইলটা ঠিক জায়গায় আছে কি না দেখুন
+    (File Manager-এ উপরে Settings → "Show hidden files" চালু করুন)।
 
 
 নিরাপত্তা
 ---------------------------------------------------------------------
   • পাসওয়ার্ড এনক্রিপ্টেড থাকে; বারবার ভুল পাসওয়ার্ড দিলে ১৫ মিনিট লক
+  • অ্যাডমিন লগইনে ইমেল OTP (১০ মিনিট মেয়াদ, ৫ বার ভুলে লক)
   • এমপ্লয়ি অ্যাডমিন পেজ খুলতে পারে না
   • অ্যাপ্রুভাল লিংক একবারই কাজ করে, ৭ দিনে এক্সপায়ার
   • portal ফোল্ডার Google-এ দেখাবে না (robots.txt + noindex)

@@ -20,6 +20,16 @@ function cfg(string $key, $default = null)
 
 if (!cfg('debug', false)) {
     ini_set('display_errors', '0');
+    /* Friendly page instead of a blank screen if something goes wrong (details go to the error log) */
+    set_exception_handler(function (Throwable $ex) {
+        error_log('DigitTech portal: ' . $ex->getMessage() . ' in ' . $ex->getFile() . ':' . $ex->getLine());
+        http_response_code(500);
+        $db = $ex instanceof PDOException && stripos($ex->getMessage(), 'SQLSTATE[HY000] [') !== false;
+        echo '<div style="font-family:sans-serif;max-width:520px;margin:60px auto;padding:0 16px"><h2>'
+            . ($db ? 'Database connection failed' : 'Something went wrong') . '</h2><p>'
+            . ($db ? 'Please check db_name, db_user and db_pass in portal/config.php (on Hostinger use the full name, e.g. u123456789_digittech).'
+                   : 'Please try again in a minute. If it keeps happening, tell the admin.') . '</p></div>';
+    });
 }
 
 /* ---------- URLs ---------- */
@@ -89,6 +99,61 @@ function badge(string $status): string
 {
     $labels = ['pending' => 'Pending', 'in_progress' => 'In progress', 'done' => 'Done', 'approved' => 'Approved', 'rejected' => 'Rejected', 'published' => 'Published', 'draft' => 'Draft'];
     return '<span class="badge badge--' . e($status) . '">' . e($labels[$status] ?? ucfirst($status)) . '</span>';
+}
+
+/* ---------- Shifts, work log-in labels, late detection ---------- */
+function shifts(): array
+{
+    return cfg('shifts', [
+        'S1' => ['name' => 'Shift 1', 'start' => '11:00', 'end' => '20:00'],
+        'S2' => ['name' => 'Shift 2', 'start' => '14:00', 'end' => '23:00'],
+    ]);
+}
+function shift_label(?string $key): string
+{
+    $s = shifts()[$key ?? ''] ?? null;
+    if (!$s) return 'No shift set';
+    return $s['name'] . ' (' . date('g A', strtotime($s['start'])) . ' – ' . date('g A', strtotime($s['end'])) . ')';
+}
+function kind_label(string $kind): string
+{
+    return $kind === 'in' ? 'Log In' : 'Log Out';
+}
+/* Minutes late for a log-in at $at for someone on $shiftKey (0 if on time or no shift). */
+function minutes_late(?string $shiftKey, string $at): int
+{
+    $s = shifts()[$shiftKey ?? ''] ?? null;
+    if (!$s) return 0;
+    $start = strtotime(date('Y-m-d', strtotime($at)) . ' ' . $s['start']);
+    $late = (int) floor((strtotime($at) - $start) / 60);
+    return $late > (int) cfg('late_grace_minutes', 15) ? $late : 0;
+}
+/* Minutes left early for a log-out at $at (0 if on time). */
+function minutes_early(?string $shiftKey, string $at): int
+{
+    $s = shifts()[$shiftKey ?? ''] ?? null;
+    if (!$s) return 0;
+    $end = strtotime(date('Y-m-d', strtotime($at)) . ' ' . $s['end']);
+    $early = (int) floor(($end - strtotime($at)) / 60);
+    return $early > (int) cfg('late_grace_minutes', 15) ? $early : 0;
+}
+function fmt_minutes(int $m): string
+{
+    return $m >= 60 ? intdiv($m, 60) . 'h ' . ($m % 60) . 'm' : $m . 'm';
+}
+function late_tag(?string $shiftKey, string $kind, string $at): string
+{
+    if ($kind === 'in' && ($m = minutes_late($shiftKey, $at))) return ' <span class="badge badge--rejected" title="After shift start">Late ' . fmt_minutes($m) . '</span>';
+    if ($kind === 'out' && ($m = minutes_early($shiftKey, $at))) return ' <span class="badge badge--pending" title="Before shift end">Early ' . fmt_minutes($m) . '</span>';
+    return '';
+}
+function leave_days(string $from, string $to): int
+{
+    return (int) ((strtotime($to) - strtotime($from)) / 86400) + 1;
+}
+function leave_types(): array
+{
+    return ['casual' => 'Casual leave', 'sick' => 'Sick leave', 'emergency' => 'Emergency leave', 'half_day' => 'Half day', 'other' => 'Other'];
 }
 
 /* ---------- Session + CSRF ---------- */
@@ -166,7 +231,8 @@ function login_blocked(string $ident): bool
     $byId = (int) q('SELECT COUNT(*) FROM login_attempts WHERE ident = ? AND at > ?', [$ident, $since])->fetchColumn();
     return $byIp >= 15 || $byId >= 6;
 }
-function attempt_login(string $ident, string $password): ?array
+/* Step 1 of sign-in: check username + password (also counts wrong attempts). Does not sign in yet. */
+function check_credentials(string $ident, string $password): ?array
 {
     $ident = strtolower(trim($ident));
     if ($ident === '' || login_blocked($ident)) return null;
@@ -179,13 +245,58 @@ function attempt_login(string $ident, string $password): ?array
     if (password_needs_rehash($u['password_hash'], PASSWORD_DEFAULT)) {
         q('UPDATE users SET password_hash = ? WHERE id = ?', [password_hash($password, PASSWORD_DEFAULT), $u['id']]);
     }
-    start_session();
-    session_regenerate_id(true);
-    $_SESSION['uid'] = (int) $u['id'];
-    $_SESSION['csrf'] = bin2hex(random_bytes(32));
-    q('UPDATE users SET last_login_at = ? WHERE id = ?', [now(), $u['id']]);
     return $u;
 }
+/* Step 2: start the signed-in session */
+function complete_login(array $u): void
+{
+    start_session();
+    session_regenerate_id(true);
+    unset($_SESSION['otp_uid'], $_SESSION['otp_sent']);
+    $_SESSION['uid'] = (int) $u['id'];
+    $_SESSION['csrf'] = bin2hex(random_bytes(32));
+    q('UPDATE users SET last_login_at = ?, otp_hash = NULL, otp_expires = NULL, otp_tries = 0 WHERE id = ?', [now(), $u['id']]);
+}
+function needs_otp(array $u): bool
+{
+    return $u['role'] === 'admin' && cfg('admin_otp', true);
+}
+
+/* ---------- Admin OTP (6-digit code by email, valid 10 minutes, 5 tries) ---------- */
+function otp_send(array $u): bool
+{
+    $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+    q('UPDATE users SET otp_hash = ?, otp_expires = ?, otp_tries = 0 WHERE id = ?', [hash('sha256', $u['id'] . '|' . $code), date('Y-m-d H:i:s', time() + 600), $u['id']]);
+    start_session();
+    $_SESSION['otp_uid'] = (int) $u['id'];
+    $_SESSION['otp_sent'] = time();
+    $to = (string) ($u['email'] ?: cfg('admin_email', ''));
+    $html = '<div style="font-family:Arial,sans-serif;max-width:460px;margin:auto;border:1px solid #e3e8f0;border-radius:14px;overflow:hidden">'
+        . '<div style="background:#06416f;color:#fff;padding:16px 22px;font-size:17px;font-weight:bold">DigitTech admin sign-in code</div>'
+        . '<div style="padding:22px;color:#1d2433;font-size:15px;line-height:1.6"><p>Your one-time code is:</p>'
+        . '<p style="font-size:34px;letter-spacing:8px;font-weight:bold;margin:6px 0 16px;color:#06416f">' . $code . '</p>'
+        . '<p>It expires in 10 minutes. Sign-in attempt from IP ' . e(client_ip()) . ' at ' . e(fmt_dt(now())) . '.</p>'
+        . '<p style="font-size:12px;color:#8a94a8">If this was not you, change your admin password now.</p></div></div>';
+    require_once __DIR__ . '/notify.php';
+    return send_mail($to, "DigitTech admin code: $code", $html);
+}
+/* Returns: 'ok' | 'wrong' | 'expired' | 'locked' */
+function otp_verify(string $code): string
+{
+    start_session();
+    $uid = (int) ($_SESSION['otp_uid'] ?? 0);
+    $u = $uid ? q('SELECT * FROM users WHERE id = ? AND active = 1', [$uid])->fetch() : null;
+    if (!$u || !$u['otp_hash'] || strtotime((string) $u['otp_expires']) < time()) return 'expired';
+    if ((int) $u['otp_tries'] >= 5) return 'locked';
+    $code = preg_replace('/\D/', '', $code);
+    if (!hash_equals($u['otp_hash'], hash('sha256', $u['id'] . '|' . $code))) {
+        q('UPDATE users SET otp_tries = otp_tries + 1 WHERE id = ?', [$u['id']]);
+        return (int) $u['otp_tries'] + 1 >= 5 ? 'locked' : 'wrong';
+    }
+    complete_login($u);
+    return 'ok';
+}
+
 function logout(): void
 {
     start_session();

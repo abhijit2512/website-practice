@@ -22,7 +22,7 @@ function send_mail(string $to, string $subject, string $html): bool
 }
 
 /* WhatsApp Cloud API (Meta). Needs an approved message template with 4 body variables:
-   {{1}} employee name, {{2}} Check-in/Check-out, {{3}} time, {{4}} approval link */
+   {{1}} employee name, {{2}} Log In/Log Out, {{3}} time, {{4}} approval link */
 function send_whatsapp_template(string $to, array $vars): bool
 {
     $token = (string) cfg('wa_token', '');
@@ -62,15 +62,19 @@ function notify_attendance(array $user, int $attId, string $kind, string $at): s
     $token = bin2hex(random_bytes(24));
     q('UPDATE attendance SET token_hash = ? WHERE id = ?', [hash('sha256', $token), $attId]);
     $link = site_url('portal/approve.php?t=' . $token);
-    $label = $kind === 'in' ? 'Check-in' : 'Check-out';
+    $label = kind_label($kind);
+    $late = $kind === 'in' ? minutes_late($user['shift'] ?? null, $at) : minutes_early($user['shift'] ?? null, $at);
+    $lateText = $late ? ($kind === 'in' ? 'Late by ' : 'Left early by ') . fmt_minutes($late) : 'On time';
     $time = fmt_dt($at);
     $used = [];
 
     $html = '<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;border:1px solid #e3e8f0;border-radius:14px;overflow:hidden">'
         . '<div style="background:#06416f;color:#fff;padding:18px 22px;font-size:18px;font-weight:bold">DigitTech — ' . e($label) . ' approval</div>'
         . '<div style="padding:22px;color:#1d2433;font-size:15px;line-height:1.6">'
-        . '<p><b>' . e($user['name']) . '</b> (' . e($user['username']) . ') recorded a <b>' . e($label) . '</b>.</p>'
+        . '<p><b>' . e($user['name']) . '</b> (' . e($user['username']) . ') pressed <b>' . e($label) . '</b>' . ($kind === 'in' ? ' (started work)' : ' (finished work)') . '.</p>'
         . '<table style="font-size:14px;margin:8px 0 18px"><tr><td style="color:#6b7790;padding-right:14px">Time</td><td><b>' . e($time) . '</b></td></tr>'
+        . '<tr><td style="color:#6b7790;padding-right:14px">Shift</td><td>' . e(shift_label($user['shift'] ?? null)) . '</td></tr>'
+        . '<tr><td style="color:#6b7790;padding-right:14px">Timing</td><td style="color:' . ($late ? '#c62828' : '#16a34a') . '"><b>' . e($lateText) . '</b></td></tr>'
         . '<tr><td style="color:#6b7790;padding-right:14px">Designation</td><td>' . e($user['designation'] ?: '—') . '</td></tr>'
         . '<tr><td style="color:#6b7790;padding-right:14px">IP address</td><td>' . e(client_ip()) . '</td></tr></table>'
         . '<a href="' . e($link) . '" style="display:inline-block;background:#26a6a6;color:#fff;text-decoration:none;padding:12px 22px;border-radius:30px;font-weight:bold">Review &amp; approve</a>'
@@ -90,4 +94,46 @@ function decide_attendance(int $attId, string $decision, ?int $byUser, string $v
     $st = q("UPDATE attendance SET status = ?, decided_at = ?, decided_by = ?, decided_via = ?, token_hash = NULL WHERE id = ? AND status = 'pending'",
         [$decision, now(), $byUser, $via, $attId]);
     return $st->rowCount() > 0;
+}
+
+/* Leave request: email (and WhatsApp if set up) to the admin with a one-time review link */
+function notify_leave(array $user, int $leaveId): string
+{
+    $l = q('SELECT * FROM leaves WHERE id = ?', [$leaveId])->fetch();
+    $token = bin2hex(random_bytes(24));
+    q('UPDATE leaves SET token_hash = ? WHERE id = ?', [hash('sha256', $token), $leaveId]);
+    $link = site_url('portal/approve.php?t=' . $token);
+    $days = leave_days($l['from_date'], $l['to_date']);
+    $when = fmt_d($l['from_date']) . ($days > 1 ? ' → ' . fmt_d($l['to_date']) : '') . " ($days day" . ($days > 1 ? 's' : '') . ')';
+    $type = leave_types()[$l['type']] ?? $l['type'];
+    $html = '<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;border:1px solid #e3e8f0;border-radius:14px;overflow:hidden">'
+        . '<div style="background:#06416f;color:#fff;padding:18px 22px;font-size:18px;font-weight:bold">DigitTech — Leave request</div>'
+        . '<div style="padding:22px;color:#1d2433;font-size:15px;line-height:1.6">'
+        . '<p><b>' . e($user['name']) . '</b> has asked for leave.</p>'
+        . '<table style="font-size:14px;margin:8px 0 18px"><tr><td style="color:#6b7790;padding-right:14px">Dates</td><td><b>' . e($when) . '</b></td></tr>'
+        . '<tr><td style="color:#6b7790;padding-right:14px">Type</td><td>' . e($type) . '</td></tr>'
+        . '<tr><td style="color:#6b7790;padding-right:14px;vertical-align:top">Reason</td><td>' . nl2br(e($l['reason'] ?: '—')) . '</td></tr></table>'
+        . '<a href="' . e($link) . '" style="display:inline-block;background:#26a6a6;color:#fff;text-decoration:none;padding:12px 22px;border-radius:30px;font-weight:bold">Review &amp; approve</a>'
+        . '<p style="font-size:12px;color:#8a94a8;margin-top:20px">This link works once. You can also decide from Admin → Leave.</p></div></div>';
+    $used = [];
+    if (send_mail((string) cfg('admin_email', ''), "[DigitTech] Leave request: {$user['name']} — $when", $html)) $used[] = 'email';
+    if (send_whatsapp_template((string) cfg('wa_admin_to', ''), [$user['name'], 'Leave request (' . $type . ')', $when, $link])) $used[] = 'whatsapp';
+    return implode(',', $used);
+}
+
+function decide_leave(int $leaveId, string $decision, ?int $byUser, string $via, string $note = ''): bool
+{
+    if (!in_array($decision, ['approved', 'rejected'], true)) return false;
+    $st = q("UPDATE leaves SET status = ?, decided_at = ?, decided_by = ?, decided_via = ?, admin_note = ?, token_hash = NULL WHERE id = ? AND status = 'pending'",
+        [$decision, now(), $byUser, $via, $note !== '' ? mb_substr($note, 0, 250) : null, $leaveId]);
+    if ($st->rowCount() < 1) return false;
+    // Let the employee know by email (if they have one)
+    $l = q('SELECT l.*, u.name, u.email FROM leaves l JOIN users u ON u.id = l.user_id WHERE l.id = ?', [$leaveId])->fetch();
+    if ($l && $l['email']) {
+        $when = fmt_d($l['from_date']) . ($l['to_date'] !== $l['from_date'] ? ' → ' . fmt_d($l['to_date']) : '');
+        send_mail($l['email'], "[DigitTech] Your leave ($when) was $decision",
+            '<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6">Hi ' . e($l['name']) . ',<br><br>Your leave request for <b>' . e($when) . '</b> was <b>' . e($decision) . '</b>.'
+            . ($note !== '' ? '<br>Note from admin: ' . e($note) : '') . '<br><br>— DigitTech</div>');
+    }
+    return true;
 }

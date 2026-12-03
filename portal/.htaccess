@@ -3,3 +3,13 @@
   Require all denied
 </FilesMatch>
 Options -Indexes
+
+# App install files: always check for a fresh service worker
+<IfModule mod_headers.c>
+  <Files "sw.js">
+    Header set Cache-Control "no-cache"
+  </Files>
+</IfModule>
+<IfModule mod_mime.c>
+  AddType application/manifest+json .json
+</IfModule>

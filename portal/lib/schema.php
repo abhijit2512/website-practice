@@ -21,6 +21,10 @@ function schema_statements(): array
         department VARCHAR(120) NULL,
         join_date DATE NULL,
         address VARCHAR(255) NULL,
+        shift VARCHAR(10) NULL,
+        otp_hash CHAR(64) NULL,
+        otp_expires DATETIME NULL,
+        otp_tries INT NOT NULL DEFAULT 0,
         password_hash VARCHAR(255) NOT NULL,
         active TINYINT NOT NULL DEFAULT 1,
         last_login_at DATETIME NULL,
@@ -86,11 +90,33 @@ function schema_statements(): array
         applied INT NOT NULL DEFAULT 0,
         created_at DATETIME NOT NULL
     )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS leaves (
+        id $id,
+        user_id $ref NOT NULL,
+        from_date DATE NOT NULL,
+        to_date DATE NOT NULL,
+        type VARCHAR(20) NOT NULL DEFAULT 'casual',
+        reason TEXT NULL,
+        status VARCHAR(10) NOT NULL DEFAULT 'pending',
+        admin_note VARCHAR(255) NULL,
+        token_hash CHAR(64) NULL,
+        created_at DATETIME NOT NULL,
+        decided_at DATETIME NULL,
+        decided_by $ref NULL,
+        decided_via VARCHAR(10) NULL,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    )$tail";
     $t[] = "CREATE INDEX idx_tasks_user ON tasks (user_id, status)";
     $t[] = "CREATE INDEX idx_att_user ON attendance (user_id, at)";
     $t[] = "CREATE INDEX idx_att_token ON attendance (token_hash)";
     $t[] = "CREATE INDEX idx_login_ip ON login_attempts (ip, at)";
     $t[] = "CREATE INDEX idx_holiday_day ON holidays (day)";
+    $t[] = "CREATE INDEX idx_leave_user ON leaves (user_id, from_date)";
+    $t[] = "CREATE INDEX idx_leave_token ON leaves (token_hash)";
+    // Upgrades for databases created by an earlier version (ignored if the column already exists)
+    foreach (['shift VARCHAR(10) NULL', 'otp_hash CHAR(64) NULL', 'otp_expires DATETIME NULL', 'otp_tries INT NOT NULL DEFAULT 0'] as $col) {
+        $t[] = "ALTER TABLE users ADD COLUMN $col";
+    }
     return $t;
 }
 
@@ -100,8 +126,8 @@ function install_schema(): void
         try {
             db()->exec($sql);
         } catch (PDOException $ex) {
-            // indexes already exist on re-run: ignore only those
-            if (stripos($sql, 'CREATE INDEX') !== 0) throw $ex;
+            // indexes/columns that already exist on re-run: ignore only those
+            if (stripos($sql, 'CREATE INDEX') !== 0 && stripos($sql, 'ALTER TABLE') !== 0) throw $ex;
         }
     }
 }

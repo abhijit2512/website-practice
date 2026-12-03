@@ -21,15 +21,15 @@ $where = ['a.at BETWEEN ? AND ?'];
 $p = [$from . ' 00:00:00', $to . ' 23:59:59'];
 if ($fUser) { $where[] = 'a.user_id = ?'; $p[] = $fUser; }
 if ($fStatus) { $where[] = 'a.status = ?'; $p[] = $fStatus; }
-$rows = q('SELECT a.*, u.name, u.username FROM attendance a JOIN users u ON u.id = a.user_id WHERE ' . implode(' AND ', $where) . ' ORDER BY a.at DESC LIMIT 2000', $p)->fetchAll();
+$rows = q('SELECT a.*, u.name, u.username, u.shift FROM attendance a JOIN users u ON u.id = a.user_id WHERE ' . implode(' AND ', $where) . ' ORDER BY a.at DESC LIMIT 2000', $p)->fetchAll();
 
 if (($_GET['export'] ?? '') === 'csv') {
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="attendance_' . $from . '_to_' . $to . '.csv"');
     $out = fopen('php://output', 'w');
     fwrite($out, "\xEF\xBB\xBF");
-    fputcsv($out, ['Employee', 'Username', 'Date', 'Type', 'Time', 'Status', 'Decided at', 'Decided via', 'Note', 'IP']);
-    foreach ($rows as $r) fputcsv($out, [$r['name'], $r['username'], date('Y-m-d', strtotime($r['at'])), $r['kind'] === 'in' ? 'Check-in' : 'Check-out', date('h:i A', strtotime($r['at'])), $r['status'], $r['decided_at'], $r['decided_via'], $r['note'], $r['ip']]);
+    fputcsv($out, ['Employee', 'Username', 'Date', 'Type', 'Time', 'Shift', 'Timing', 'Status', 'Decided at', 'Decided via', 'Note', 'IP']);
+    foreach ($rows as $r) fputcsv($out, [$r['name'], $r['username'], date('Y-m-d', strtotime($r['at'])), kind_label($r['kind']), date('h:i A', strtotime($r['at'])), shift_label($r['shift']), (trim(strip_tags(late_tag($r['shift'], $r['kind'], $r['at']))) ?: 'On time'), $r['status'], $r['decided_at'], $r['decided_via'], $r['note'], $r['ip']]);
     exit;
 }
 
@@ -38,7 +38,7 @@ $qs = http_build_query(['from' => $from, 'to' => $to, 'user' => $fUser ?: null, 
 
 portal_head('Attendance', $me, 'attendance');
 ?>
-<div class="page-title"><div><h1>Attendance report</h1><p>Every check-in and check-out, with approval status.</p></div>
+<div class="page-title"><div><h1>Attendance report</h1><p>Every Log In and Log Out, with shift timing and approval status.</p></div>
   <a class="btn btn--plain" href="?<?= e($qs) ?>&amp;export=csv">⬇ Download Excel (CSV)</a></div>
 
 <section class="panel">
@@ -60,8 +60,8 @@ portal_head('Attendance', $me, 'attendance');
       <tr><td><?php if ($r['status'] === 'pending'): ?><input class="pick" type="checkbox" name="ids[]" value="<?= (int) $r['id'] ?>"><?php endif; ?></td>
         <td><b><?= e($r['name']) ?></b><?php if ($r['note']): ?><div class="muted"><?= e($r['note']) ?></div><?php endif; ?></td>
         <td><?= e(date('d M Y, D', strtotime($r['at']))) ?></td>
-        <td><?= $r['kind'] === 'in' ? 'Check-in' : 'Check-out' ?></td>
-        <td><?= e(date('h:i A', strtotime($r['at']))) ?></td>
+        <td><?= kind_label($r['kind']) ?></td>
+        <td><?= e(date('h:i A', strtotime($r['at']))) ?><?= late_tag($r['shift'], $r['kind'], $r['at']) ?></td>
         <td><?= badge($r['status']) ?></td>
         <td class="muted"><?= e($r['decided_via'] ?: ($r['notified'] ? 'sent: ' . $r['notified'] : '')) ?></td>
         <td style="white-space:nowrap"><?php if ($r['status'] === 'pending'): ?>

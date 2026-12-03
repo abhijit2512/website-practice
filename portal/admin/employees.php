@@ -14,6 +14,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     foreach ($fields as $f) $v[$f] = trim((string) ($_POST[$f] ?? ''));
     $v['username'] = strtolower($v['username']);
     $role = ($_POST['role'] ?? 'employee') === 'admin' ? 'admin' : 'employee';
+    $shift = array_key_exists($_POST['shift'] ?? '', shifts()) ? $_POST['shift'] : null;
 
     if ($act === 'save') {
         $dupe = (int) q('SELECT COUNT(*) FROM users WHERE LOWER(username) = ? AND id <> ?', [$v['username'], $id])->fetchColumn();
@@ -21,19 +22,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flash('Name and a valid username (3-40 letters/numbers, no spaces) are required.', 'err');
         } elseif ($dupe) {
             flash('That username is already taken.', 'err');
+        } elseif ($role === 'admin' && !filter_var($v['email'], FILTER_VALIDATE_EMAIL) && cfg('admin_otp', true)) {
+            flash('Admins need a valid email: their sign-in code (OTP) is sent there.', 'err');
         } elseif ($v['join_date'] !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $v['join_date'])) {
             flash('Joining date is not valid.', 'err');
         } else {
             $vals = array_map(fn($x) => $x === '' ? null : $x, $v);
             if ($id) {
                 if ($id === (int) $me['id']) $role = 'admin'; // never demote yourself
-                q('UPDATE users SET name=?, username=?, email=?, phone=?, designation=?, department=?, join_date=?, address=?, role=? WHERE id=?',
-                    [...array_values($vals), $role, $id]);
+                q('UPDATE users SET name=?, username=?, email=?, phone=?, designation=?, department=?, join_date=?, address=?, role=?, shift=? WHERE id=?',
+                    [...array_values($vals), $role, $shift, $id]);
                 flash('Saved ' . $v['name'] . '.');
             } else {
                 $pass = random_password();
-                q('INSERT INTO users (name, username, email, phone, designation, department, join_date, address, role, password_hash, active, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,1,?)',
-                    [...array_values($vals), $role, password_hash($pass, PASSWORD_DEFAULT), now()]);
+                q('INSERT INTO users (name, username, email, phone, designation, department, join_date, address, role, shift, password_hash, active, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,1,?)',
+                    [...array_values($vals), $role, $shift, password_hash($pass, PASSWORD_DEFAULT), now()]);
                 flash("Login created for {$v['name']}. Username: {$v['username']}  ·  Temporary password: $pass  — share it privately; they can change it after logging in.", 'info');
             }
             redirect('portal/admin/employees.php');
@@ -64,13 +67,14 @@ portal_head('Employees', $me, 'employees');
   <section class="panel">
     <h2>All accounts <small><?= count($users) ?></small></h2>
     <div class="tbl-wrap"><table class="tbl">
-      <thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Open tasks</th><th>Last login</th><th></th></tr></thead>
+      <thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Shift</th><th>Open tasks</th><th>Last login</th><th></th></tr></thead>
       <tbody>
       <?php foreach ($users as $u): ?>
         <tr style="<?= $u['active'] ? '' : 'opacity:.5' ?>">
           <td><b><?= e($u['name']) ?></b><div class="muted"><?= e($u['designation'] ?: '') ?><?= $u['active'] ? '' : ' · Disabled' ?></div></td>
           <td><?= e($u['username']) ?></td>
           <td><?= $u['role'] === 'admin' ? '<span class="badge badge--in_progress">Admin</span>' : 'Employee' ?></td>
+          <td class="muted"><?= e($u['shift'] ? (shifts()[$u['shift']]['name'] ?? $u['shift']) : '—') ?></td>
           <td><?= (int) $u['open_tasks'] ?></td>
           <td class="muted"><?= e(fmt_dt($u['last_login_at'])) ?></td>
           <td style="white-space:nowrap">
@@ -97,6 +101,8 @@ portal_head('Employees', $me, 'employees');
         <div class="field"><label>Designation</label><input name="designation" value="<?= $val('designation') ?>" placeholder="e.g. SEO Executive"></div>
         <div class="field"><label>Department</label><input name="department" value="<?= $val('department') ?>" placeholder="e.g. Marketing"></div>
         <div class="field"><label>Joining date</label><input name="join_date" type="date" value="<?= $val('join_date') ?>"></div>
+        <div class="field"><label>Shift</label><select name="shift"><option value="">No fixed shift</option>
+          <?php $curShift = $_POST['shift'] ?? ($edit['shift'] ?? ($edit ? '' : array_key_first(shifts()))); foreach (shifts() as $k => $sh): ?><option value="<?= e($k) ?>" <?= $curShift === $k ? 'selected' : '' ?>><?= e(shift_label($k)) ?></option><?php endforeach; ?></select></div>
         <div class="field"><label>Role</label><select name="role"><option value="employee">Employee</option><option value="admin" <?= ($edit['role'] ?? '') === 'admin' ? 'selected' : '' ?>>Admin</option></select></div>
       </div>
       <div class="field"><label>Address</label><input name="address" value="<?= $val('address') ?>"></div>
