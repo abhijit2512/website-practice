@@ -535,3 +535,44 @@ html, body, main, .section, .site-footer { overflow-x: clip; }
 }
 [hidden] { display: none !important; }
 img { height: auto; }
+
+/* ---------- Brand emblem (3D logo card) ---------- */
+.emblem { display: grid; justify-items: center; gap: 6px; text-align: center; transform: translateZ(70px); transform-style: preserve-3d; }
+.emblem-icon {
+  position: relative; width: 150px; height: 150px; margin-bottom: 18px; border-radius: 36px;
+  display: grid; place-items: center; isolation: isolate;
+  background: linear-gradient(150deg, rgba(255,255,255,.12), rgba(255,255,255,.02));
+  border: 1px solid rgba(255,255,255,.18);
+  box-shadow: 0 30px 60px -20px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.25), 0 0 60px -10px rgba(46,196,196,.45);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  animation: floaty 6s ease-in-out infinite;
+}
+.emblem-icon::before { /* spinning gradient rim */
+  content: ""; position: absolute; inset: -2px; border-radius: inherit; padding: 2px; z-index: -1;
+  background: conic-gradient(from var(--a, 0deg), #2ec4c4, #2f7bff, #e53935, #2ec4c4);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: rim 6s linear infinite;
+}
+@property --a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@keyframes rim { to { --a: 360deg; } }
+.emblem-glow { position: absolute; inset: 18%; border-radius: 50%; z-index: -1; background: radial-gradient(circle, rgba(229,57,53,.45), rgba(47,123,255,.25) 50%, transparent 70%); filter: blur(14px); }
+.emblem-icon img { width: 74%; height: auto; filter: drop-shadow(0 8px 14px rgba(0,0,0,.55)); }
+.emblem-word { font: 700 clamp(2.2rem, 4.4vw, 3rem)/1 var(--font-head); letter-spacing: -0.02em; color: #fff; text-shadow: 0 6px 24px rgba(0,0,0,.5); }
+.emblem-word .r, .face-brand .r { background: linear-gradient(135deg, #ff6b5e, #d32f2f); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.emblem-tag { margin-top: 8px; font: 600 12px/1 var(--font-head); letter-spacing: .22em; text-transform: uppercase; color: var(--muted); }
+.cube .face.face-brand { gap: 12px; font-size: 1.5rem; letter-spacing: -0.01em; }
+.cube .face.face-brand img { width: 46%; background: none; padding: 0; border-radius: 0; filter: drop-shadow(0 6px 10px rgba(0,0,0,.5)); }
+@media (max-width: 640px) {
+  .emblem-icon { width: 118px; height: 118px; border-radius: 30px; margin-bottom: 14px; }
+  .emblem-tag { font-size: 10px; letter-spacing: .18em; }
+}
+/* badges sit on the card edges, clear of the logo */
+.stage-card .chip--1 { top: -26px; left: -36px; bottom: auto; right: auto; }
+.stage-card .chip--2 { top: -26px; right: -36px; bottom: auto; left: auto; }
+.stage-card .chip--3 { bottom: -26px; left: 50%; margin-left: -110px; top: auto; right: auto; }
+@media (max-width: 640px) {
+  .stage-card .chip--1 { left: -6px; }
+  .stage-card .chip--2 { right: -6px; }
+  .stage-card .chip--3 { margin-left: -85px; }
+}
