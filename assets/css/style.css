@@ -534,3 +534,4 @@ html, body, main, .section, .site-footer { overflow-x: clip; }
   .hero-content { text-shadow: 0 2px 18px rgba(5,11,26,.9); }
 }
 [hidden] { display: none !important; }
+img { height: auto; }
