@@ -1,0 +1,5 @@
+portal/config.php
+*.sqlite
+*.sqlite3
+portal/data/
+mail-log*.txt

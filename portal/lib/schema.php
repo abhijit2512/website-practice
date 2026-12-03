@@ -1,0 +1,107 @@
+<?php
+/* DigitTech Portal — database tables (works on MySQL/MariaDB and SQLite) */
+declare(strict_types=1);
+
+function schema_statements(): array
+{
+    $mysql = cfg('db_driver', 'mysql') !== 'sqlite';
+    $id = $mysql ? 'INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+    $ref = $mysql ? 'INT UNSIGNED' : 'INTEGER';
+    $tail = $mysql ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci' : '';
+
+    $t = [];
+    $t[] = "CREATE TABLE IF NOT EXISTS users (
+        id $id,
+        name VARCHAR(120) NOT NULL,
+        username VARCHAR(60) NOT NULL UNIQUE,
+        email VARCHAR(190) NULL,
+        phone VARCHAR(30) NULL,
+        role VARCHAR(10) NOT NULL DEFAULT 'employee',
+        designation VARCHAR(120) NULL,
+        department VARCHAR(120) NULL,
+        join_date DATE NULL,
+        address VARCHAR(255) NULL,
+        password_hash VARCHAR(255) NOT NULL,
+        active TINYINT NOT NULL DEFAULT 1,
+        last_login_at DATETIME NULL,
+        created_at DATETIME NOT NULL
+    )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS tasks (
+        id $id,
+        user_id $ref NOT NULL,
+        title VARCHAR(255) NOT NULL,
+        details TEXT NULL,
+        due_date DATE NULL,
+        status VARCHAR(20) NOT NULL DEFAULT 'pending',
+        source VARCHAR(20) NOT NULL DEFAULT 'manual',
+        created_by $ref NULL,
+        created_at DATETIME NOT NULL,
+        updated_at DATETIME NOT NULL,
+        completed_at DATETIME NULL,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS attendance (
+        id $id,
+        user_id $ref NOT NULL,
+        kind VARCHAR(5) NOT NULL,
+        at DATETIME NOT NULL,
+        status VARCHAR(10) NOT NULL DEFAULT 'pending',
+        ip VARCHAR(45) NULL,
+        note VARCHAR(255) NULL,
+        token_hash CHAR(64) NULL,
+        notified VARCHAR(40) NULL,
+        decided_at DATETIME NULL,
+        decided_by $ref NULL,
+        decided_via VARCHAR(10) NULL,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS holidays (
+        id $id,
+        day DATE NOT NULL,
+        name VARCHAR(150) NOT NULL
+    )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS posts (
+        id $id,
+        slug VARCHAR(150) NOT NULL UNIQUE,
+        title VARCHAR(200) NOT NULL,
+        excerpt TEXT NULL,
+        body TEXT NOT NULL,
+        meta_description VARCHAR(300) NULL,
+        status VARCHAR(10) NOT NULL DEFAULT 'draft',
+        published_at DATETIME NULL,
+        created_at DATETIME NOT NULL,
+        updated_at DATETIME NOT NULL
+    )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS login_attempts (
+        id $id,
+        ident VARCHAR(190) NOT NULL,
+        ip VARCHAR(45) NOT NULL,
+        at DATETIME NOT NULL
+    )$tail";
+    $t[] = "CREATE TABLE IF NOT EXISTS voice_logs (
+        id $id,
+        admin_id $ref NOT NULL,
+        transcript TEXT NOT NULL,
+        result TEXT NULL,
+        applied INT NOT NULL DEFAULT 0,
+        created_at DATETIME NOT NULL
+    )$tail";
+    $t[] = "CREATE INDEX idx_tasks_user ON tasks (user_id, status)";
+    $t[] = "CREATE INDEX idx_att_user ON attendance (user_id, at)";
+    $t[] = "CREATE INDEX idx_att_token ON attendance (token_hash)";
+    $t[] = "CREATE INDEX idx_login_ip ON login_attempts (ip, at)";
+    $t[] = "CREATE INDEX idx_holiday_day ON holidays (day)";
+    return $t;
+}
+
+function install_schema(): void
+{
+    foreach (schema_statements() as $sql) {
+        try {
+            db()->exec($sql);
+        } catch (PDOException $ex) {
+            // indexes already exist on re-run: ignore only those
+            if (stripos($sql, 'CREATE INDEX') !== 0) throw $ex;
+        }
+    }
+}

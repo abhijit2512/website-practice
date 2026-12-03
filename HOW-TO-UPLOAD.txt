@@ -9,11 +9,18 @@ WHAT'S INSIDE
   internship.html   Internship & Training (with application form)
   contact.html      Contact (form, phone, WhatsApp, map)
   assets/           Logo, styles, 3D animation scripts (keep this folder next to the pages)
+  blog.php, post.php, sitemap.php, partials/   Blog (needs PHP + database)
+  portal/           Employee & admin login system (needs PHP + database)
+  .htaccess, robots.txt   Blog addresses, sitemap and security settings
+
+  >>> After uploading, follow PORTAL-SETUP.txt (in Bengali) to switch on the blog and login. <<<
+  The 5 main pages work immediately; the blog and portal need the database setup first.
 
 -----------------------------------------------------
 1) QUICK LOOK ON YOUR OWN COMPUTER
 -----------------------------------------------------
   Unzip the file, then double-click index.html. It opens in your browser.
+  (Blog and Login only work on your hosting, because they need PHP.)
   Everything works offline except the Google map and fonts (they need internet).
 
 -----------------------------------------------------
